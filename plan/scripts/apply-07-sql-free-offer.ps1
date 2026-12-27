@@ -13,7 +13,7 @@
     4. 旧 DB を <名前>-old にリネーム
     5. 同名で無料オファー DB を作成（BillOverUsage, min 0.5 / pause 15 分 / 32 GB / LRS / Japanese_CI_AS）
     6. bacpac をインポート
-    7. API MI と comical-batch-operator の DB 権限を付与
+    7. API MI と comical-batch-operator（Azure Batch が残っていればその MI も）の DB 権限を付与
     8. API を起動してスモークテスト
   API 再開前の失敗時は自動で旧 DB の名前を戻す（API 再開後は新 DB に書き込みが入りうるため自動では戻さない）。
   SQL の Entra 管理者は一時的に実行ユーザーに切り替え、終了時に元へ戻す。旧 DB の削除は確認後に -DeleteOldDatabase で別途実行。
@@ -104,6 +104,16 @@ try {
   $apiAppId = (Invoke-Az ad sp show --id $apiPid --query appId -o tsv | Out-String).Trim()
   Invoke-SqlAzCli $Names.SqlDb (Get-GrantSql $Names.FuncApi $apiAppId)
   Invoke-SqlAzCli $Names.SqlDb (Get-GrantSql 'comical-batch-operator' (Get-SignedInObjectId))
+  # apply-05 より先に移行した場合、まだ動いている Azure Batch の MI も新 DB で使えるようにする
+  # （bacpac にユーザーが含まれていても Get-GrantSql はべき等）。
+  if (Test-AzResource 'Microsoft.Web/sites' $Names.Rg $Names.FuncBatch) {
+    $batchPid = (Invoke-Az functionapp identity show -g $Names.Rg -n $Names.FuncBatch --query principalId -o tsv | Out-String).Trim()
+    if ($batchPid) {
+      $batchAppId = (Invoke-Az ad sp show --id $batchPid --query appId -o tsv | Out-String).Trim()
+      Invoke-SqlAzCli $Names.SqlDb (Get-GrantSql $Names.FuncBatch $batchAppId)
+      Write-Done "$($Names.FuncBatch)（Azure Batch がまだ残っているため）"
+    }
+  }
   Write-Done '権限付与'
 
   Write-Step 'API を起動してスモークテスト'
