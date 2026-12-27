@@ -54,6 +54,8 @@
 | 8 | `v*` タグで本番デプロイ（`cd-prod.yml`） | IaC と実体の最終同期（What-If で差分がないことを確認） | |
 | 9 | 数日後に `apply-07-sql-free-offer.ps1 -DeleteOldDatabase` | 旧 DB 削除（手順 8 のデプロイ後の動作確認が済んでから） | |
 
+**進捗（2026-12-27）**: 手順 1〜3 実施済み。手順 4 は準備フェーズ（`-SkipTestRun`）まで実施。楽天ウェブサービスのポータルが 2026-11-09 から停止中で許可 IP を追加できないため、切り替えと手順 5・6 は保留し、**手順 7 を先行して実施済み**（Azure Batch の MI にも新 DB の権限を付与）。旧 DB `cmcl-prod-jpe-sqldb-old` は数日後に削除する。手順 4〜6 が終わるまで `v*` デプロイはしない（IaC に VNet 統合と API の楽天設定がないため）。
+
 **順序の注意**
 
 - **手順 7 が終わるまで本番デプロイしない**（`v*` タグだけでなく `workflow_dispatch` による手動起動も）。`sqlUseFreeLimit = true` を有償の既存 DB に適用しようとするとデプロイが失敗する。急ぎでデプロイが必要なときは、一時的に `prod.bicepparam` を `sqlUseFreeLimit = false` にする。
